@@ -47,9 +47,11 @@
             }
 
             .container {
-                padding: 5mm;
+                padding: 0 2mm;
                 width: 100%;
-                height: 100%;
+                min-height: 0;
+                height: auto;
+                display: block;
                 box-shadow: none;
             }
 
@@ -58,18 +60,74 @@
                 print-color-adjust: exact !important;
             }
 
+            /* Pied de page répété sur chaque page imprimée */
+            /* Le tfoot est répété par le navigateur en bas de chaque page.
+               La hauteur fixe pousse le pied de page en bas sur un document d'une page. */
+            .print-layout {
+                display: table;
+                width: 100%;
+                height: 284mm;
+                margin: 0;
+                border-collapse: collapse;
+            }
+
+            .print-layout > tbody { display: table-row-group; }
+            .print-layout > tfoot { display: table-footer-group; }
+            .print-layout > tbody > tr,
+            .print-layout > tfoot > tr { display: table-row; }
+
+            .print-layout > tbody > tr > td,
+            .print-layout > tfoot > tr > td {
+                display: table-cell;
+                padding: 0;
+                border: none;
+                vertical-align: top;
+            }
+
+            .print-layout > tfoot > tr > td {
+                vertical-align: bottom;
+                padding-top: 4mm;
+            }
+
+            .screen-footer {
+                display: none;
+            }
+
             .table_header {
                 background-color: var(--primary-color) !important;
                 color: var(--white) !important;
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
             }
+
+            table:not(.print-layout) tr, .summary, .payment-info {
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
         }
 
-        .hr-footer {
-            border: 3px solid var(--primary-color);
-            margin: 18px 0 12px;
-            width: 100%;
+        /* À l'écran, la mise en page d'impression est transparente */
+        @media screen {
+            .print-layout,
+            .print-layout > tbody,
+            .print-layout > tbody > tr,
+            .print-layout > tbody > tr > td {
+                display: contents;
+            }
+
+            .print-layout > tfoot {
+                display: none;
+            }
+
+            .screen-footer {
+                margin-top: auto;
+            }
+        }
+
+        /* Pied de page : coordonnées de la société */
+        .page-footer {
+            border-top: 3px solid var(--primary-color);
+            background: #eef4fb;
             -webkit-print-color-adjust: exact !important;
             print-color-adjust: exact !important;
         }
@@ -77,11 +135,34 @@
         .company-info-footer {
             display: flex;
             justify-content: space-between;
-            gap: 5px;
-            margin-top: 10px;
-            margin-bottom: 10px;
-            font-size: 12px;
-            flex-wrap: wrap;
+            padding: 6px 4px;
+        }
+
+        .footer-item {
+            flex: 1 1 auto;
+            padding: 0 8px;
+            border-left: 1px solid #c9d8ea;
+            text-align: center;
+        }
+
+        .footer-item:first-child {
+            border-left: none;
+        }
+
+        .footer-label {
+            display: block;
+            color: var(--primary-color);
+            font-size: 9px;
+            font-weight: bold;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 2px;
+        }
+
+        .footer-value {
+            display: block;
+            font-size: 11px;
+            white-space: nowrap;
         }
 
         .action-buttons {
@@ -117,26 +198,12 @@
             top: 0;
             left: 0;
             width: 100%;
-            height: 300px;
+            height: 180px;
             background: linear-gradient(135deg,
                 var(--primary-color) 0%, var(--primary-color) 25px,
                 #e8f0fe 25px, #e8f0fe 50%);
             background-size: 50px 50px;
             z-index: -1;
-        }
-
-        .bottom-stripes {
-            position: absolute;
-            bottom: 0;
-            right: 0;
-            width: 100%;
-            height: 150px;
-            background: linear-gradient(135deg,
-                var(--primary-color) 0%, var(--primary-color) 25px,
-                #e8f0fe 25px, #e8f0fe 50%);
-            background-size: 50px 50px;
-            z-index: -1;
-            transform: rotate(180deg);
         }
 
         .container {
@@ -159,24 +226,32 @@
         }
 
         .logo {
-            max-width: 150px;
-            margin-bottom: 20px;
+            max-width: 100px;
+            max-height: 60px;
+            margin-bottom: 6px;
         }
         .company-info h2 {
             color: var(--primary-color);
-            margin: 0 0 10px 0;
+            margin: 0 0 4px 0;
+            font-size: 18px;
         }
 
         .company-info p {
-            margin: 5px 0;
-            font-size: 14px;
+            margin: 1px 0;
+            font-size: 12px;
         }
         .invoice-details {
             text-align: right;
         }
         .invoice-details h1 {
             color: var(--primary-color);
-            margin: 0 0 20px 0;
+            margin: 0 0 8px 0;
+            font-size: 24px;
+        }
+
+        .invoice-details p {
+            margin: 2px 0;
+            font-size: 13px;
         }
 
         .client-info {
@@ -186,12 +261,13 @@
 
         .client-info h3 {
             color: var(--primary-color);
-            margin: 0 0 15px 0;
+            margin: 0 0 4px 0;
+            font-size: 15px;
         }
 
         .client-info p {
-            margin: 5px 0;
-            font-size: 14px;
+            margin: 1px 0;
+            font-size: 12px;
 
         }
 
@@ -218,13 +294,27 @@
             font-size: 14px;
         }
 
+        /* Montant en lettres à gauche, totaux à droite, juste sous le tableau */
+        .summary {
+            display: flex;
+            align-items: flex-start;
+            gap: 20px;
+        }
+
+        .amount-in-words {
+            flex: 1;
+            margin: 0;
+            padding: 8px 0;
+            font-size: 13px;
+        }
+
         .totals {
             width: 350px;
-            margin-left: auto;
+            flex-shrink: 0;
         }
 
         .totals table {
-            margin-top: 20px;
+            margin-top: 0;
             background: #f8f9fa;
         }
 
@@ -237,15 +327,12 @@
         }
 
         .footer {
-            margin-top: auto;
-            padding-top: 10px;
             font-size: 13px;
-            border-top: 1px solid #ddd;
+            margin-bottom: 10px;
         }
 
         .payment-info {
-            margin-bottom: 30px;
-
+            margin-bottom: 10px;
         }
 
         .payment-info h4 {
@@ -275,8 +362,12 @@
     </div>
 
     <div class="diagonal-stripes"></div>
-    <div class="bottom-stripes"></div>
     <div class="container">
+        <table class="print-layout">
+        <tfoot>
+            <tr><td>@include('cart.partials.footer_model_advanced')</td></tr>
+        </tfoot>
+        <tbody><tr><td>
         <div class="header">
             <div>
                 <img src="{{ asset('img/' . env('USE_LOGO_NAME')) }}" alt="Logo" class="logo">
@@ -286,7 +377,6 @@
                     <p>RC: {{ $order->company->tp_trade_number }}</p>
                     <p>{{ $order->company->tp_address_commune }}, {{ $order->company->tp_address_quartier }}</p>
                     <p>{{ $order->company->tp_address_avenue }}</p>
-                    <p>{{ $order->company->tp_address_number }}</p>
                     <p>Tél: {{ $order->company->tp_phone_number }}</p>
                 </div>
             </div>
@@ -333,6 +423,8 @@
             </tbody>
         </table>
 
+        <div class="summary">
+        <p class="amount-in-words">Nous disons <strong>{{ getNumberToWord($order->amount) }} {{ $order->invoice_currency }}</strong></p>
         <div class="totals">
             <table>
                 <tr>
@@ -349,10 +441,10 @@
                 </tr>
             </table>
         </div>
+        </div>
 
         <div class="footer">
             <div class="payment-info">
-                <p class="payment-info-text">Nous disons {{ getNumberToWord($order->amount) }} {{ $order->invoice_currency }} </p>
                 @if(!empty($order->invoice_signature))
                     <h4><strong>OBR ID:</strong> {{ $order->invoice_signature }}</h4>
                 @endif
@@ -369,17 +461,13 @@
 
             </div>
             @endif
-
-            <hr class="hr-footer">
-            <div class="company-info-footer">
-               <div> Site web : <br> {{ $order->company->tp_website ?? "" }}</div>
-               <div> Email : <br> {{ $order->company->tp_email ?? "" }}</div>
-               <div> Tél :  <br> {!! $order->company->tp_phone_number ?? "" !!}</div>
-               <div> Banque : <br> {{ $order->company->tp_bank ?? "" }}</div>
-               <div> Numéro compte : <br> {{ $order->company->tp_account_number ?? "" }}</div>
-            </div>
-
         </div>
+
+        <div class="screen-footer">
+            @include('cart.partials.footer_model_advanced')
+        </div>
+        </td></tr></tbody>
+        </table>
     </div>
 </body>
 </html>
