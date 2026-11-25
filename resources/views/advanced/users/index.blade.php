@@ -20,6 +20,7 @@
                         <th scope="col" class="ps-4">Nom</th>
                         <th scope="col">Adresse e-mail</th>
                         <th scope="col">Rôle</th>
+                        <th scope="col">Droit Advanced</th>
                         <th scope="col" class="text-end pe-4">Action</th>
                     </tr>
                 </thead>
@@ -35,10 +36,17 @@
                                     <span class="text-muted">Aucun rôle</span>
                                 @endforelse
                             </td>
+                            <td>
+                                @if($user->can_access_advanced || (int) $user->id === 1)
+                                    <span class="badge text-bg-success">Autorisé</span>
+                                @else
+                                    <span class="badge text-bg-secondary">Refusé</span>
+                                @endif
+                            </td>
                             <td class="text-end pe-4"><a href="{{ route('advanced.users.edit', $user) }}" class="btn btn-sm btn-outline-primary"><i class="fas fa-pen me-1"></i>Modifier</a></td>
                         </tr>
                     @empty
-                        <tr><td colspan="4" class="text-center text-muted py-5">Aucun utilisateur n’est enregistré.</td></tr>
+                        <tr><td colspan="5" class="text-center text-muted py-5">Aucun utilisateur n’est enregistré.</td></tr>
                     @endforelse
                 </tbody>
             </table>

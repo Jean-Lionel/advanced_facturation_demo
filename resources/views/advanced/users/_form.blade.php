@@ -27,6 +27,21 @@
                 @error('role_id')<div class="invalid-feedback">{{ $message }}</div>@enderror
             </div>
 
+            <div class="form-check form-switch mb-4">
+                @if((int) $user->id === 1)
+                    <input type="hidden" name="can_access_advanced" value="1">
+                    <input id="can_access_advanced" type="checkbox" class="form-check-input" checked disabled>
+                    <label for="can_access_advanced" class="form-check-label fw-semibold">Accès permanent (administrateur principal)</label>
+                    <div class="form-text">Ce compte conserve toujours l’accès pour gérer les autorisations Advanced.</div>
+                @else
+                    <input type="hidden" name="can_access_advanced" value="0">
+                    <input id="can_access_advanced" name="can_access_advanced" value="1" type="checkbox" class="form-check-input @error('can_access_advanced') is-invalid @enderror" {{ (string) old('can_access_advanced', $user->can_access_advanced ? '1' : '0') === '1' ? 'checked' : '' }}>
+                    <label for="can_access_advanced" class="form-check-label fw-semibold">Autoriser l’accès à Advanced</label>
+                    <div class="form-text">Activez ce droit pour autoriser ce compte à utiliser l’espace Advanced.</div>
+                @endif
+                @error('can_access_advanced')<div class="invalid-feedback d-block">{{ $message }}</div>@enderror
+            </div>
+
             <div class="mb-3">
                 <label for="password" class="form-label">{{ $isEditing ? 'Nouveau mot de passe (facultatif)' : 'Mot de passe initial' }}</label>
                 <input id="password" name="password" type="password" class="form-control @error('password') is-invalid @enderror" @if(!$isEditing) required @endif minlength="8" autocomplete="new-password">

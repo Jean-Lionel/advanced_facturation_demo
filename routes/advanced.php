@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 Route::group([
     'prefix' => 'advanced',
     'as' => 'advanced.',
-    'middleware' => ['auth', LogAdvancedUsage::class]
+    'middleware' => ['auth', 'advanced.access', LogAdvancedUsage::class]
 ], function () {
     Route::get('/', [AdvancedController::class, 'index'])->name('index');
     Route::redirect('index', '/advanced');

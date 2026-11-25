@@ -40,6 +40,7 @@ class AdvancedUserController extends Controller
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'email' => ['required', 'email', 'max:255', 'unique:users,email'],
             'role_id' => ['required', 'integer', 'exists:roles,id'],
+            'can_access_advanced' => ['required', 'boolean'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
@@ -49,6 +50,7 @@ class AdvancedUserController extends Controller
             'email_verified_at' => now(),
             'password' => Hash::make($validated['password']),
             'remember_token' => Str::random(60),
+            'can_access_advanced' => $validated['can_access_advanced'],
         ]);
         $user->roles()->sync([$validated['role_id']]);
 
@@ -73,11 +75,13 @@ class AdvancedUserController extends Controller
             'name' => ['required', 'string', 'min:2', 'max:255'],
             'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
             'role_id' => ['required', 'integer', 'exists:roles,id'],
+            'can_access_advanced' => ['required', 'boolean'],
             'password' => ['nullable', 'string', 'min:8', 'confirmed'],
         ]);
 
         $user->name = $validated['name'];
         $user->email = $validated['email'];
+        $user->can_access_advanced = $validated['can_access_advanced'];
         if (! empty($validated['password'])) {
             $user->password = Hash::make($validated['password']);
         }
