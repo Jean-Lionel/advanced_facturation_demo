@@ -105,6 +105,7 @@ Advanced IT
 
 <!-- Dropdown User -->
 <div class="dropdown">
+@php($canManageAdvancedUsers = (int) Auth::id() === 1 || Auth::user()->roles->contains('name', 'ADMINISTRATEUR'))
 <a class="text-white d-flex align-items-center text-decoration-none dropdown-toggle"
 href="#" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
 <div class="user-avatar me-2">
@@ -112,12 +113,16 @@ href="#" id="userDropdown" data-bs-toggle="dropdown" aria-expanded="false">
 </div>
 <div class="d-none d-lg-block">
 <div class="fw-medium">{{ Auth::user()->name ?? 'Utilisateur' }}</div>
-<div class="small text-muted">Admin</div>
+<div class="small text-muted">{{ optional(Auth::user()->roles->first())->name ?? 'Utilisateur' }}</div>
 </div>
 </a>
 <ul class="dropdown-menu dropdown-menu-end" aria-labelledby="userDropdown">
-<li><a class="dropdown-item" href="#"><i class="fas fa-user-circle me-2"></i>Mon profil</a></li>
-<li><a class="dropdown-item" href="#"><i class="fas fa-cog me-2"></i>Paramètres</a></li>
+<li><a class="dropdown-item" href="{{ route('advanced.account.profile') }}"><i class="fas fa-user-circle me-2"></i>Mon profil</a></li>
+<li><a class="dropdown-item" href="{{ route('advanced.account.settings') }}"><i class="fas fa-cog me-2"></i>Paramètres et mot de passe</a></li>
+@if($canManageAdvancedUsers)
+<li><a class="dropdown-item" href="{{ route('advanced.users.index') }}"><i class="fas fa-user-plus me-2"></i>Utilisateurs Advanced</a></li>
+<li><a class="dropdown-item" href="{{ route('advanced.activity-logs.index') }}"><i class="fas fa-clock-rotate-left me-2"></i>Historique d’activité</a></li>
+@endif
 <li><hr class="dropdown-divider"></li>
 <li>
 <a class="dropdown-item text-danger" href="{{ route('logout') }}"

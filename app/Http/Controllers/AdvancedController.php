@@ -8,8 +8,10 @@ use App\Models\Document;
 use App\Models\Organisation;
 use App\Models\Task;
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class AdvancedController extends Controller
 {
@@ -20,118 +22,113 @@ class AdvancedController extends Controller
      */
     public function index(Request $request)
     {
+        if (app()->environment('local') && app()->bound('debugbar')) {
+            app('debugbar')->disable();
+        }
+
+        $availableYears = collect()
+            ->merge(ModelsTransaction::selectRaw('YEAR(date_transaction) as year')->distinct()->pluck('year'))
+            ->merge(Document::selectRaw('YEAR(created_at) as year')->distinct()->pluck('year'))
+            ->merge(Member::selectRaw('YEAR(created_at) as year')->distinct()->pluck('year'))
+            ->map(function ($year) {
+                return (int) $year;
+            })
+            ->filter(function ($year) {
+                return $year >= 1000 && $year <= (int) now()->year;
+            })
+            ->unique()
+            ->sortDesc()
+            ->values()
+            ->all();
+
+        $request->validate([
+            'year' => ['nullable', 'integer', Rule::in($availableYears)],
+            'member_id' => ['nullable', 'integer', 'exists:members,id'],
+            'organisation' => ['nullable', 'integer', 'exists:organisations,id'],
+        ]);
+
         // Récupération des filtres
-        $selectedYear = $request->input('year', now()->year);
+        $selectedYear = (int) $request->input('year', $availableYears[0] ?? now()->year);
         $selectedMemberId = $request->input('member_id');
         $selectedOrganisationId = $request->input('organisation');
-
-        // Années disponibles pour le filtre (depuis la première transaction)
-        $firstTransactionYear = ModelsTransaction::min(DB::raw('YEAR(date_transaction)')) ?? now()->year;
-        $availableYears = range(2023, now()->year);
-        $availableYears = array_reverse($availableYears);
 
         // Tous les membres pour le filtre
         $allMembers = Member::orderBy('firstname')->orderBy('last_name')->get();
 
         // Dernières transactions avec relations (filtrées si nécessaire)
         $latestTransactionsQuery = ModelsTransaction::with(['transactionType', 'member'])
-            ->whereYear('date_transaction', $selectedYear);
-
-        if ($selectedMemberId) {
-            $latestTransactionsQuery->where('member_id', $selectedMemberId);
-        }
-        if ($selectedOrganisationId) {
-            $latestTransactionsQuery->whereHas('member', function($q) use ($selectedOrganisationId) {
-                $q->where('organisation_id', $selectedOrganisationId);
-            });
-        }
+            ->whereBetween('date_transaction', [
+                Carbon::create($selectedYear, 1, 1)->startOfDay(),
+                $selectedYear === (int) now()->year ? now()->endOfDay() : Carbon::create($selectedYear, 12, 31)->endOfDay(),
+            ]);
+        $this->applyMemberOrganisationFilters($latestTransactionsQuery, $selectedMemberId, $selectedOrganisationId);
 
         $latestTransactions = $latestTransactionsQuery->latest('date_transaction')->take(10)->get();
 
         // Calcul des statistiques pour l'année sélectionnée
-        $currentMonth = now()->month;
         $currentYear = (int) $selectedYear;
         $isCurrentYear = $currentYear === now()->year;
+        $periodStart = Carbon::create($currentYear, 1, 1)->startOfDay();
+        $periodEnd = $isCurrentYear ? now()->endOfDay() : Carbon::create($currentYear, 12, 31)->endOfDay();
+        $comparisonStart = (clone $periodStart)->subYear();
+        $comparisonEnd = $isCurrentYear
+            ? (clone $periodEnd)->subYear()
+            : Carbon::create($currentYear - 1, 12, 31)->endOfDay();
+        $comparisonLabel = $isCurrentYear
+            ? 'la même période ' . ($currentYear - 1)
+            : 'l’année ' . ($currentYear - 1);
 
-        // Pour les comparaisons, on utilise le mois précédent de l'année sélectionnée
-        $comparisonMonth = $isCurrentYear ? now()->subMonth() : now()->setYear($currentYear)->endOfYear();
-
-        // Membres actifs
-        $activeMembersCount = Member::where('is_active', true)->count();
-
-        // Nouveaux membres de l'année sélectionnée
-        $newMembersThisYear = Member::whereYear('created_at', $currentYear)->count();
-        $newMembersLastYear = Member::whereYear('created_at', $currentYear - 1)->count();
-        $membersDiff = $newMembersThisYear - $newMembersLastYear;
+        // Les membres actifs sont un état actuel, sans historique des changements de statut.
+        $activeMembersQuery = Member::where('is_active', true);
+        $this->applyMemberOrganisationFilters($activeMembersQuery, $selectedMemberId, $selectedOrganisationId, 'id');
+        $activeMembersCount = $activeMembersQuery->count();
 
         // Revenus de l'année (avec filtre membre si sélectionné)
-        $revenueQuery = ModelsTransaction::whereYear('date_transaction', $currentYear);
-        if ($selectedMemberId) {
-            $revenueQuery->where('member_id', $selectedMemberId);
-        }
-        if ($selectedOrganisationId) {
-            $revenueQuery->whereHas('member', function($q) use ($selectedOrganisationId) {
-                $q->where('organisation_id', $selectedOrganisationId);
-            });
-        }
+        $revenueQuery = ModelsTransaction::whereBetween('date_transaction', [$periodStart, $periodEnd]);
+        $this->applyMemberOrganisationFilters($revenueQuery, $selectedMemberId, $selectedOrganisationId);
         $revenueThisYear = $revenueQuery->sum('montant');
 
-        $revenueLastYearQuery = ModelsTransaction::whereYear('date_transaction', $currentYear - 1);
-        if ($selectedMemberId) {
-            $revenueLastYearQuery->where('member_id', $selectedMemberId);
-        }
-        if ($selectedOrganisationId) {
-            $revenueLastYearQuery->whereHas('member', function($q) use ($selectedOrganisationId) {
-                $q->where('organisation_id', $selectedOrganisationId);
-            });
-        }
+        $revenueLastYearQuery = ModelsTransaction::whereBetween('date_transaction', [$comparisonStart, $comparisonEnd]);
+        $this->applyMemberOrganisationFilters($revenueLastYearQuery, $selectedMemberId, $selectedOrganisationId);
         $revenueLastYear = $revenueLastYearQuery->sum('montant');
 
         $revenuePercentChange = $revenueLastYear > 0
             ? round((($revenueThisYear - $revenueLastYear) / $revenueLastYear) * 100, 1)
-            : ($revenueThisYear > 0 ? 100 : 0);
+            : null;
 
-        // Documents de l'année
-        $documentsThisYear = Document::whereYear('created_at', $currentYear)->count();
-        $documentsLastYear = Document::whereYear('created_at', $currentYear - 1)->count();
+        // Les documents liés à un membre suivent les mêmes filtres d'organisation et de membre.
+        $documentsQuery = Document::whereBetween('created_at', [$periodStart, $periodEnd]);
+        $this->applyMemberOrganisationFilters($documentsQuery, $selectedMemberId, $selectedOrganisationId, 'member_id');
+        $documentsThisYear = (clone $documentsQuery)->count();
+        $documentsLastYearQuery = Document::whereBetween('created_at', [$comparisonStart, $comparisonEnd]);
+        $this->applyMemberOrganisationFilters($documentsLastYearQuery, $selectedMemberId, $selectedOrganisationId, 'member_id');
+        $documentsLastYear = $documentsLastYearQuery->count();
         $documentsDiff = $documentsThisYear - $documentsLastYear;
 
         // Total des transactions de l'année (avec filtres)
-        $transactionsQuery = ModelsTransaction::whereYear('date_transaction', $currentYear);
-        if ($selectedMemberId) {
-            $transactionsQuery->where('member_id', $selectedMemberId);
-        }
-        if ($selectedOrganisationId) {
-            $transactionsQuery->whereHas('member', function($q) use ($selectedOrganisationId) {
-                $q->where('organisation_id', $selectedOrganisationId);
-            });
-        }
+        $transactionsQuery = ModelsTransaction::whereBetween('date_transaction', [$periodStart, $periodEnd]);
+        $this->applyMemberOrganisationFilters($transactionsQuery, $selectedMemberId, $selectedOrganisationId);
         $transactionsThisYear = $transactionsQuery->count();
 
-        $transactionsLastYearQuery = ModelsTransaction::whereYear('date_transaction', $currentYear - 1);
-        if ($selectedMemberId) {
-            $transactionsLastYearQuery->where('member_id', $selectedMemberId);
-        }
-        if ($selectedOrganisationId) {
-            $transactionsLastYearQuery->whereHas('member', function($q) use ($selectedOrganisationId) {
-                $q->where('organisation_id', $selectedOrganisationId);
-            });
-        }
+        $transactionsLastYearQuery = ModelsTransaction::whereBetween('date_transaction', [$comparisonStart, $comparisonEnd]);
+        $this->applyMemberOrganisationFilters($transactionsLastYearQuery, $selectedMemberId, $selectedOrganisationId);
         $transactionsLastYear = $transactionsLastYearQuery->count();
         $transactionsDiff = $transactionsThisYear - $transactionsLastYear;
 
         // Documents récents
-        $newDocuments = Document::with('user')->latest()->take(5)->get();
+        $newDocuments = (clone $documentsQuery)->with('user')->latest()->take(5)->get();
 
         $stats = [
             'activeMembers' => $activeMembersCount,
-            'membersDiff' => $membersDiff,
             'totalRevenue' => $revenueThisYear,
             'revenuePercentChange' => $revenuePercentChange,
+            'comparisonLabel' => $comparisonLabel,
             'newDocuments' => $newDocuments,
             'documentsThisYear' => $documentsThisYear,
+            'documentsLastYear' => $documentsLastYear,
             'documentsDiff' => $documentsDiff,
             'transactionsThisYear' => $transactionsThisYear,
+            'transactionsLastYear' => $transactionsLastYear,
             'transactionsDiff' => $transactionsDiff,
         ];
 
@@ -141,7 +138,7 @@ class AdvancedController extends Controller
             DB::raw('YEAR(date_transaction) as year'),
             DB::raw('SUM(montant) as total')
         )
-        ->whereYear('date_transaction', $currentYear);
+        ->whereBetween('date_transaction', [$periodStart, $periodEnd]);
 
         if ($selectedMemberId) {
             $transactionsByMonthQuery->where('member_id', $selectedMemberId);
@@ -162,7 +159,10 @@ class AdvancedController extends Controller
             });
 
         // Répartition des membres par organisation
-        $membersByOrganisation = Member::select('organisation_id', DB::raw('COUNT(*) as count'))
+        $membersByOrganisationQuery = Member::where('is_active', true)
+            ->select('organisation_id', DB::raw('COUNT(*) as count'));
+        $this->applyMemberOrganisationFilters($membersByOrganisationQuery, $selectedMemberId, $selectedOrganisationId, 'id');
+        $membersByOrganisation = $membersByOrganisationQuery
             ->groupBy('organisation_id')
             ->with(['organisation'])
             ->get()
@@ -176,7 +176,7 @@ class AdvancedController extends Controller
             DB::raw('SUM(montant) as total'),
             DB::raw('COUNT(*) as count')
         )
-        ->whereYear('date_transaction', $currentYear)
+        ->whereBetween('date_transaction', [$periodStart, $periodEnd])
         ->whereNotNull('member_id');
 
         if ($selectedMemberId) {
@@ -205,13 +205,38 @@ class AdvancedController extends Controller
             })
             ->groupBy('member_id');
 
+        // Keep the chart readable: show the seven largest contributors and combine the rest.
+        $topMembers = $transactionsByMemberAndMonth
+            ->sortByDesc(function ($monthlyTransactions) {
+                return $monthlyTransactions->sum('total');
+            })
+            ->take(7);
+        $otherMembers = collect($transactionsByMemberAndMonth->all())
+            ->except($topMembers->keys()->all())
+            ->flatten(1)
+            ->groupBy('month')
+            ->map(function ($monthlyTransactions, $month) {
+                return (object) [
+                    'month' => (int) $month,
+                    'year' => $monthlyTransactions->first()->year,
+                    'total' => $monthlyTransactions->sum('total'),
+                    'count' => $monthlyTransactions->sum('count'),
+                    'member_name' => 'Autres membres',
+                ];
+            })
+            ->values();
+        $transactionsByMemberAndMonth = $topMembers;
+        if ($otherMembers->isNotEmpty()) {
+            $transactionsByMemberAndMonth->put('others', $otherMembers);
+        }
+
         // Transactions par type (avec filtres)
         $transactionsByTypeQuery = ModelsTransaction::select(
             'transaction_type_id',
             DB::raw('SUM(montant) as total'),
             DB::raw('COUNT(*) as count')
         )
-        ->whereYear('date_transaction', $currentYear)
+        ->whereBetween('date_transaction', [$periodStart, $periodEnd])
         ->whereNotNull('transaction_type_id');
 
         if ($selectedMemberId) {
@@ -241,7 +266,7 @@ class AdvancedController extends Controller
             DB::raw('SUM(montant) as total'),
             DB::raw('COUNT(*) as count')
         )
-        ->whereYear('date_transaction', $currentYear)
+        ->whereBetween('date_transaction', [$periodStart, $periodEnd])
         ->whereNotNull('transaction_type_id');
 
         if ($selectedMemberId) {
@@ -266,10 +291,9 @@ class AdvancedController extends Controller
             ->groupBy('transaction_type_id');
 
         // Nouveaux membres
-        $newMembers = Member::with(['organisation'])
-            ->latest()
-            ->take(5)
-            ->get();
+        $newMembersQuery = Member::with(['organisation'])->whereBetween('created_at', [$periodStart, $periodEnd]);
+        $this->applyMemberOrganisationFilters($newMembersQuery, $selectedMemberId, $selectedOrganisationId, 'id');
+        $newMembers = $newMembersQuery->latest()->take(5)->get();
 
         // Organisations et utilisateurs pour les filtres
         $organisations = Organisation::all();
@@ -297,6 +321,25 @@ class AdvancedController extends Controller
             'allMembers',
             'filters'
         ));
+    }
+
+    private function applyMemberOrganisationFilters($query, $selectedMemberId, $selectedOrganisationId, $memberColumn = 'member_id')
+    {
+        if ($selectedMemberId) {
+            $query->where($memberColumn, $selectedMemberId);
+        }
+
+        if ($selectedOrganisationId) {
+            if ($memberColumn === 'id') {
+                $query->where('organisation_id', $selectedOrganisationId);
+            } else {
+                $query->whereHas('member', function ($memberQuery) use ($selectedOrganisationId) {
+                    $memberQuery->where('organisation_id', $selectedOrganisationId);
+                });
+            }
+        }
+
+        return $query;
     }
 
 

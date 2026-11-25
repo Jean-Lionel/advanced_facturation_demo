@@ -24,11 +24,13 @@
             margin: 0;
             font-size: 1.75rem;
             font-weight: 600;
+            color: #fff;
         }
 
         .page-header p {
             margin: 0.5rem 0 0;
             opacity: 0.9;
+            color: #fff;
         }
 
         .dashboard-card {
@@ -92,7 +94,7 @@
 
         .chart-container {
             position: relative;
-            height: 320px;
+            height: 360px;
             width: 100%;
         }
 
@@ -205,25 +207,31 @@
             .kpi-card .card-value {
                 font-size: 1.5rem;
             }
+            .chart-container {
+                height: 300px;
+            }
         }
     </style>
 
     <div class="py-1 container-fluid">
-        <!-- Page Header -->
-       
+        <div class="page-header">
+            <h1>Tableau de bord</h1>
+            <p>Synthèse de l’activité · {{ $filters['year'] }}</p>
+        </div>
+
         <!-- Filters -->
         <div class="mb-4 card dashboard-card filters-card">
             <div class="card-body py-3">
                 <form method="GET" action="{{ route('advanced.index') }}" id="filterForm">
                     <div class="row align-items-end">
                         <div class="mb-2 col-md-3 mb-md-0">
-                            <label class="form-label small text-muted mb-1">Annee</label>
-                            <select class="form-select" name="year" id="yearFilter">
-                                @foreach($availableYears as $year)
-                                    <option value="{{ $year }}" {{ $filters['year'] == $year ? 'selected' : '' }}>
-                                        {{ $year }}
-                                    </option>
-                                @endforeach
+                            <label class="form-label small text-muted mb-1">Année</label>
+                            <select class="form-select" name="year" id="yearFilter" @if(empty($availableYears)) disabled @endif>
+                                @forelse($availableYears as $year)
+                                    <option value="{{ $year }}" {{ $filters['year'] == $year ? 'selected' : '' }}>{{ $year }}</option>
+                                @empty
+                                    <option value="" selected>Aucune année avec données</option>
+                                @endforelse
                             </select>
                         </div>
                         <div class="mb-2 col-md-3 mb-md-0">
@@ -295,10 +303,7 @@
                     <div class="card-body position-relative">
                         <h6 class="card-title">Membres actifs</h6>
                         <div class="card-value">{{ number_format($stats['activeMembers']) }}</div>
-                        <div class="trend {{ $stats['membersDiff'] >= 0 ? 'positive' : 'negative' }}">
-                            <i class="fas fa-{{ $stats['membersDiff'] >= 0 ? 'arrow-up' : 'arrow-down' }}"></i>
-                            {{ $stats['membersDiff'] >= 0 ? '+' : '' }}{{ $stats['membersDiff'] }} en {{ $filters['year'] }}
-                        </div>
+                        <div class="trend neutral">Effectif actuel · filtres membre et organisation</div>
                         <i class="fas fa-users card-icon"></i>
                     </div>
                 </div>
@@ -308,10 +313,14 @@
                     <div class="card-body position-relative">
                         <h6 class="card-title">Revenus {{ $filters['year'] }}</h6>
                         <div class="card-value">{{ number_format($stats['totalRevenue'], 0, ',', ' ') }} <small class="text-muted" style="font-size: 0.6em;">FBU</small></div>
-                        <div class="trend {{ $stats['revenuePercentChange'] >= 0 ? 'positive' : 'negative' }}">
-                            <i class="fas fa-{{ $stats['revenuePercentChange'] >= 0 ? 'arrow-up' : 'arrow-down' }}"></i>
-                            {{ $stats['revenuePercentChange'] >= 0 ? '+' : '' }}{{ $stats['revenuePercentChange'] }}% vs {{ $filters['year'] - 1 }}
-                        </div>
+                        @if($stats['revenuePercentChange'] !== null)
+                            <div class="trend {{ $stats['revenuePercentChange'] >= 0 ? 'positive' : 'negative' }}">
+                                <i class="fas fa-{{ $stats['revenuePercentChange'] >= 0 ? 'arrow-up' : 'arrow-down' }}"></i>
+                                {{ $stats['revenuePercentChange'] >= 0 ? '+' : '' }}{{ $stats['revenuePercentChange'] }}% vs {{ $stats['comparisonLabel'] }}
+                            </div>
+                        @else
+                            <div class="trend neutral">Aucune donnée pour {{ $stats['comparisonLabel'] }}</div>
+                        @endif
                         <i class="fas fa-coins card-icon"></i>
                     </div>
                 </div>
@@ -323,11 +332,13 @@
                         <div class="card-value">{{ number_format($stats['documentsThisYear']) }}</div>
                         <div class="trend {{ $stats['documentsDiff'] > 0 ? 'positive' : ($stats['documentsDiff'] < 0 ? 'negative' : 'neutral') }}">
                             @if($stats['documentsDiff'] > 0)
-                                <i class="fas fa-arrow-up"></i> +{{ $stats['documentsDiff'] }} vs {{ $filters['year'] - 1 }}
+                                <i class="fas fa-arrow-up"></i> +{{ $stats['documentsDiff'] }} vs {{ $stats['comparisonLabel'] }}
                             @elseif($stats['documentsDiff'] < 0)
-                                <i class="fas fa-arrow-down"></i> {{ $stats['documentsDiff'] }} vs {{ $filters['year'] - 1 }}
+                                <i class="fas fa-arrow-down"></i> {{ $stats['documentsDiff'] }} vs {{ $stats['comparisonLabel'] }}
+                            @elseif($stats['documentsLastYear'] === 0)
+                                <i class="fas fa-info-circle"></i> Aucune donnée pour {{ $stats['comparisonLabel'] }}
                             @else
-                                <i class="fas fa-equals"></i> Stable
+                                <i class="fas fa-equals"></i> Stable vs {{ $stats['comparisonLabel'] }}
                             @endif
                         </div>
                         <i class="fas fa-folder-open card-icon"></i>
@@ -339,10 +350,14 @@
                     <div class="card-body position-relative">
                         <h6 class="card-title">Transactions {{ $filters['year'] }}</h6>
                         <div class="card-value">{{ number_format($stats['transactionsThisYear']) }}</div>
-                        <div class="trend {{ $stats['transactionsDiff'] >= 0 ? 'positive' : 'negative' }}">
-                            <i class="fas fa-{{ $stats['transactionsDiff'] >= 0 ? 'arrow-up' : 'arrow-down' }}"></i>
-                            {{ $stats['transactionsDiff'] >= 0 ? '+' : '' }}{{ $stats['transactionsDiff'] }} vs {{ $filters['year'] - 1 }}
-                        </div>
+                        @if($stats['transactionsLastYear'] === 0)
+                            <div class="trend neutral">Aucune donnée pour {{ $stats['comparisonLabel'] }}</div>
+                        @else
+                            <div class="trend {{ $stats['transactionsDiff'] >= 0 ? 'positive' : 'negative' }}">
+                                <i class="fas fa-{{ $stats['transactionsDiff'] >= 0 ? 'arrow-up' : 'arrow-down' }}"></i>
+                                {{ $stats['transactionsDiff'] >= 0 ? '+' : '' }}{{ $stats['transactionsDiff'] }} vs {{ $stats['comparisonLabel'] }}
+                            </div>
+                        @endif
                         <i class="fas fa-exchange-alt card-icon"></i>
                     </div>
                 </div>
@@ -354,7 +369,7 @@
             <div class="mb-4 col-lg-8">
                 <div class="card dashboard-card">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0"><i class="fas fa-chart-area me-2 text-primary"></i>Evolution des transactions par membre</h5>
+                        <h5 class="mb-0"><i class="fas fa-chart-area me-2 text-primary"></i>Évolution des transactions par membre</h5>
                         <span class="badge bg-primary">{{ $filters['year'] }}</span>
                     </div>
                     <div class="card-body">
@@ -374,7 +389,7 @@
             <div class="mb-4 col-lg-4">
                 <div class="card dashboard-card">
                     <div class="card-header">
-                        <h5 class="mb-0"><i class="fas fa-pie-chart me-2 text-success"></i>Repartition des membres</h5>
+                        <h5 class="mb-0"><i class="fas fa-pie-chart me-2 text-success"></i>Membres actifs par organisation</h5>
                     </div>
                     <div class="card-body">
                         @if($membersByOrganisation->count() > 0)
@@ -520,7 +535,7 @@
                 <div class="card dashboard-card table-section">
                     <div class="card-header d-flex justify-content-between align-items-center">
                         <h5>
-                            <i class="fas fa-history me-2 text-info"></i>Dernieres transactions
+                            <i class="fas fa-history me-2 text-info"></i>Dernières transactions
                             @if($filters['member_id'])
                                 @php $selectedMember = $allMembers->find($filters['member_id']); @endphp
                                 @if($selectedMember)
@@ -550,7 +565,7 @@
                                     <tbody>
                                         @foreach($latestTransactions as $transaction)
                                             <tr>
-                                                <td><span class="text-muted">#{{ $transaction->id }}</span></td>
+                                                <td><a href="{{ route('advanced.transactions.show', $transaction) }}">#{{ $transaction->id }}</a></td>
                                                 <td>{{ $transaction->date_transaction?->format('d/m/Y') ?? '-' }}</td>
                                                 <td>
                                                     @if($transaction->member)
@@ -567,7 +582,7 @@
                                                 <td>{{ Str::limit($transaction->description ?? '-', 40) }}</td>
                                                 <td>
                                                     <span class="badge badge-type bg-secondary">
-                                                        {{ $transaction->transactionType?->name ?? 'Non defini' }}
+                                                        {{ $transaction->transactionType?->name ?? 'Non défini' }}
                                                     </span>
                                                 </td>
                                                 <td class="text-end fw-semibold">
@@ -594,7 +609,7 @@
             <div class="mb-4 col-md-6">
                 <div class="card dashboard-card table-section">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5><i class="fas fa-user-plus me-2 text-primary"></i>Nouveaux membres</h5>
+                        <h5><i class="fas fa-user-plus me-2 text-primary"></i>Nouveaux membres en {{ $filters['year'] }}</h5>
                         <a href="{{ route('advanced.members.index') }}" class="btn btn-sm btn-outline-primary">
                             <i class="fas fa-arrow-right me-1"></i>Voir tout
                         </a>
@@ -649,7 +664,7 @@
             <div class="mb-4 col-md-6">
                 <div class="card dashboard-card table-section">
                     <div class="card-header d-flex justify-content-between align-items-center">
-                        <h5><i class="fas fa-file-alt me-2 text-warning"></i>Derniers documents</h5>
+                        <h5><i class="fas fa-file-alt me-2 text-warning"></i>Documents de {{ $filters['year'] }}</h5>
                         <a href="{{ route('advanced.documents.index') }}" class="btn btn-sm btn-outline-primary">
                             <i class="fas fa-arrow-right me-1"></i>Voir tout
                         </a>
@@ -751,9 +766,9 @@
                         borderColor: color.border,
                         borderWidth: 2,
                         tension: 0.4,
-                        fill: true,
-                        pointRadius: 4,
-                        pointHoverRadius: 6
+                        fill: false,
+                        pointRadius: 2,
+                        pointHoverRadius: 5
                     });
 
                     colorIndex++;
@@ -774,11 +789,11 @@
                         },
                         plugins: {
                             legend: {
-                                position: 'top',
+                                position: 'bottom',
                                 labels: {
                                     usePointStyle: true,
-                                    padding: 15,
-                                    font: { size: 11 }
+                                    padding: 10,
+                                    font: { size: 10 }
                                 }
                             },
                             tooltip: {
