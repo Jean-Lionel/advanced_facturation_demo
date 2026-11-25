@@ -13,10 +13,15 @@ class LogAdvancedUsage
     {
         $response = $next($request);
 
-        if ($request->user() && $request->route() && $request->route()->getName() !== 'advanced.activity-logs.index') {
+        $routeName = $request->route() ? $request->route()->getName() : null;
+        $isRelevantWrite = in_array($request->method(), ['POST', 'PUT', 'PATCH'], true)
+            && is_string($routeName)
+            && preg_match('/^advanced\.(organisations|members|transactions|transaction_types|documents|users)\.(store|update)$/', $routeName);
+
+        if ($request->user() && $isRelevantWrite) {
             AdvancedActivityLog::create([
                 'user_id' => $request->user()->id,
-                'action' => Str::limit($request->route()->getName() ?: $request->method(), 120, ''),
+                'action' => Str::limit($routeName, 120, ''),
                 'method' => $request->method(),
                 'path' => Str::limit('/' . ltrim($request->path(), '/'), 255, ''),
                 'status_code' => $response->getStatusCode(),

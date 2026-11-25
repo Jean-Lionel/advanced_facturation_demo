@@ -7,7 +7,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div>
             <h1 class="h3 mb-1">Historique d’activité</h1>
-            <p class="text-muted mb-0">Consultez les actions réalisées dans Advanced.</p>
+            <p class="text-muted mb-0">Créations et modifications des transactions, membres, organisations, types, documents et comptes.</p>
         </div>
     </div>
 
@@ -70,6 +70,6 @@
             <div class="card-footer">{{ $logs->links() }}</div>
         @endif
     </div>
-    <p class="small text-muted mt-3 mb-0">Les journaux enregistrent l’utilisateur, l’action, l’heure, le statut HTTP et l’adresse IP. Le contenu des formulaires et les mots de passe ne sont pas stockés.</p>
+    <p class="small text-muted mt-3 mb-0">Seules les créations et modifications sont journalisées. Le contenu des formulaires et les mots de passe ne sont pas stockés.</p>
 </div>
 @endsection
