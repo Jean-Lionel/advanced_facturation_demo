@@ -117,11 +117,20 @@
 
     <div class="card">
         <div class="col-12 d-flex justify-content-between">
+            <div class="mb-3">
+                <label>Facturer à</label>
+                <select class="form-control" wire:model="beneficiaireType">
+                    <option value="tiers">Un tiers / client</option>
+                    <option value="moi">Moi-même — Jean Lionel Nininahazwe</option>
+                </select>
+            </div>
+            @if ($beneficiaireType === 'tiers')
             <div>
                 <label for="" class="mr-3">NUMERO DE CLIENT</label>
                 <input type="text" class="justify-content-between" wire:model="clientNumber">
                 <button class="btn btn-info btn-sm" wire:click="searchClient">Search</button>
             </div>
+            @endif
             <div>
                 <label for="" class="mr-3">TYPE DE PAIEMENT</label>
             <select required="" class="" wire:model="typePaiement" id="">
@@ -173,6 +182,17 @@
             >
             <span class="fa fa-{{ $isEditMode ? 'save' : 'file' }}"></span>
             {{ $isEditMode ? 'Mettre à jour' : 'Valider' }}  </button>
+        </div>
+        <div class="card-body border-top">
+            <h5>Profil vendeur</h5>
+            <label for="vendeur_id">Choisir les informations du vendeur pour cette facture</label>
+            <select id="vendeur_id" class="form-control" wire:model="vendeurId">
+                <option value="">Sélectionner un vendeur</option>
+                @foreach ($vendeurs as $vendeur)
+                    <option value="profile:{{ $vendeur->id }}">{{ $vendeur->name }} — NIF {{ $vendeur->tin ?: 'non renseigné' }}{{ $vendeur->is_default ? ' (par défaut)' : '' }}</option>
+                @endforeach
+            </select>
+            <small class="form-text text-muted">Gérez les profils vendeurs dans la section Entreprise. Les informations sélectionnées sont enregistrées sur la facture.</small>
         </div>
         @if ($errorMessage)
         <div class="col-6 text-danger">

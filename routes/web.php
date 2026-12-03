@@ -26,6 +26,7 @@ use App\Http\Controllers\SyncronizeController;
 use App\Http\Controllers\Tools\ImportDataController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VenteController;
+use App\Http\Controllers\InvoiceProfileController;
 use App\Http\Controllers\FactureBrouillonController;
 use App\Jobs\ObrSendInvoince;
 use Illuminate\Support\Facades\Route;
@@ -78,6 +79,8 @@ Route::group(['middleware' => ['auth']], function () {
     Route::resource('ventes', VenteController::class);
     Route::resource('orders', OrderController::class);
     Route::resource('entreprises', EntrepriseController::class);
+    Route::resource('invoice-profiles', InvoiceProfileController::class);
+    Route::post('invoice-profiles/{invoice_profile}/default', [InvoiceProfileController::class, 'setDefault'])->name('invoice-profiles.default');
     Route::get('entreprises.add_info', [EntrepriseController::class , 'add_info'])->name('entreprises.add_info');
     Route::post('entreprises/store_info', [EntrepriseController::class, 'store_info'])->name('entreprises.store_info');
     Route::get('backup_database', [EntrepriseController::class , 'backup_database'])->name('backup_database');

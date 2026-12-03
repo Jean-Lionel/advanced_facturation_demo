@@ -3,6 +3,8 @@
         <span class="fa fa-comments-dollar"></span>
 
         Entreprise</a>
+	<a href="{{ route('invoice-profiles.index') }}" class="btn btn-link {{ setActiveRoute('invoice-profiles.*') }}">
+        <span class="fa fa-store"></span> Profils vendeurs</a>
 	<a href="{{ route('obr_declarations.index') }} " class="btn btn-link {{ setActiveRoute('obr_declarations.*') }}">
         <span class="fa fa-file-invoice"></span>
         Déclaration Obr</a>

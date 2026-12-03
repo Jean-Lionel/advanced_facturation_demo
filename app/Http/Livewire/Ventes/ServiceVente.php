@@ -7,6 +7,7 @@ use App\Models\Client;
 use App\Models\Banque;
 use App\Models\Entreprise;
 use App\Models\FactureBrouillon;
+use App\Models\InvoiceProfile;
 use App\Models\Order;
 use App\Models\Proformat;
 use Livewire\Component;
@@ -43,9 +44,15 @@ class ServiceVente extends Component
     public $brouillonId;
     public $showPreview = false;
     public $successMessage;
+    public $beneficiaireType = 'tiers';
+    public $vendeur = [];
+    public $vendeurId;
 
     public function mount($proformat = null)
     {
+        $defaultSeller = InvoiceProfile::where('is_default', true)->where('is_active', true)->first();
+        $company = Entreprise::currentEntreprise();
+        $this->vendeurId = $defaultSeller ? 'profile:'.$defaultSeller->id : ($company ? 'company:'.$company->id : null);
         if (!$proformat && request()->query('brouillon')) {
             $this->loadBrouillon(request()->query('brouillon'));
         }
@@ -102,7 +109,8 @@ class ServiceVente extends Component
             $banques = Banque::active()->orderBy('name')->get();
         }
 
-        return view('livewire.ventes.service-vente', compact('banques'));
+        $vendeurs = InvoiceProfile::where('is_active', true)->orderByDesc('is_default')->orderBy('name')->get();
+        return view('livewire.ventes.service-vente', compact('banques', 'vendeurs'));
     }
 
     protected $rules = [
@@ -110,13 +118,14 @@ class ServiceVente extends Component
         'typePaiement' => 'required',
         'typeFacture' => 'required',
         'table_length.*' => 'required',
-        'customer' => 'required',
+        'customer' => 'required_if:beneficiaireType,tiers',
+        'beneficiaireType' => 'required|in:tiers,moi',
     ];
     protected $messages = [
         'clientNumber.required' => 'Le Numero du client est Obligatoire',
         'typePaiement.required' => 'Type de paiement Obligatoire',
         'typeFacture.required' => 'Type de Facture Obligatoire',
-        'customer.required' => 'Le Client est Obligatoire',
+        'customer.required_if' => 'Le Client est Obligatoire',
         'table_length.*.required' => 'Verfier vos informations',
 
     ];
@@ -128,6 +137,19 @@ class ServiceVente extends Component
         try{
             DB::beginTransaction();
             $products =  $this->extractCart();
+            $client = $this->beneficiaireType === 'moi' ? [
+                'id' => null, 'name' => 'Jean Lionel Nininahazwe', 'telephone' => null,
+                'addresse' => null, 'customer_TIN' => null, 'vat_customer_payer' => false,
+            ] : $this->customer->toArray();
+            $sellerRecord = is_string($this->vendeurId) && strpos($this->vendeurId, 'profile:') === 0
+                ? InvoiceProfile::where('is_active', true)->find((int) substr($this->vendeurId, 8)) : null;
+            $seller = $sellerRecord ? array_merge($sellerRecord->toArray(), [
+                'invoice_profile_id' => $sellerRecord->id, 'tp_name' => $sellerRecord->name,
+                'tp_TIN' => $sellerRecord->tin, 'tp_trade_number' => $sellerRecord->rc,
+                'tp_phone_number' => $sellerRecord->phone, 'tp_email' => $sellerRecord->email,
+                'tp_address_commune' => $sellerRecord->city, 'tp_address_quartier' => $sellerRecord->address,
+                'tp_logo' => $sellerRecord->logo,
+            ]) : ($company ? $company->toArray() : []);
             $banque = null;
 
             if (filter_var(env('APP_USE_BANQUE', false), FILTER_VALIDATE_BOOLEAN) && $this->banqueId) {
@@ -142,15 +164,15 @@ class ServiceVente extends Component
                 'type_paiement' => $this->typePaiement,
                 'amount_tax' => array_sum(array_values($this->pricesHorTva)),
                 'products'=> serialize($products),
-                'client'=> $this->customer->toJson(),
+                'client'=> json_encode($client),
                 'type_facture'=> $this->typeFacture,
-                'addresse_client'=> $this->customer->addresse,
+                'addresse_client'=> $client['addresse'] ?? null,
                 'commentaire' => $this->commentaire,
                 'date_facturation'=> now(),
                 'is_cancelled' => 0,
                 'supplement' => $this->supplement,
                 'invoice_currency' => $this->invoice_currency,
-                'company' =>  $company->toJson(),
+                'company' =>  json_encode($seller),
              ];
              $order = null ;
 
