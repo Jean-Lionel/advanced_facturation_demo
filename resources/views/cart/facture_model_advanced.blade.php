@@ -372,18 +372,18 @@
             <div>
                 <img src="{{ asset('img/' . env('USE_LOGO_NAME')) }}" alt="Logo" class="logo">
                 <div class="company-info">
-                    <h2>{{ $order->company->tp_name }}</h2>
-                    <p>NIF: {{ $order->company->tp_TIN }}</p>
-                    <p>RC: {{ $order->company->tp_trade_number }}</p>
-                    <p>{{ $order->company->tp_address_commune }}, {{ $order->company->tp_address_quartier }}</p>
-                    <p>{{ $order->company->tp_address_avenue }}</p>
-                    <p>Tél: {{ $order->company->tp_phone_number }}</p>
+                    <h2>{{ $order->company?->tp_name ?? "" }}</h2>
+                    <p>NIF: {{ $order->company?->tp_TIN ?? "" }}</p>
+                    <p>RC: {{ $order->company?->tp_trade_number ?? "" }}</p>
+                    <p>{{ $order->company?->tp_address_commune ?? "" }}, {{ $order->company?->tp_address_quartier ?? "" }}</p>
+                    <p>{{ $order->company?->tp_address_avenue ?? "" }}</p>
+                    <p>Tél: {{ $order->company?->tp_phone_number ?? "" }}</p>
                 </div>
             </div>
             <div class="invoice-details">
                 <h1>{{ $order->type_facture ?? "FACTURE" }}</h1>
                 <p>N°: {{ getInvoiceNumber($order->id) }}</p>
-                <p>Date: {{ $order->date_facturation }}</p>
+                <p>Date: {{ $order->date_facturation ?? "" }}</p>
 
                 @if(!empty($electronicSignature))
                     <p>ID OBR / Signature électronique: {{ $electronicSignature }}</p>
@@ -393,12 +393,12 @@
 
         <div class="client-info">
             <h3>Client</h3>
-            <p>Nom: {{ ($order->client->name ?? '') }}</p>
-            <p>Adresse: {{ $order->addresse_client }}</p>
-            <p>Téléphone: {{ ($order->client->telephone ?? '') }}</p>
-            <p>NIF: {{ ($order->client->customer_TIN ?? '') }}</p>
-            @if(($order->client->email ?? ''))
-            <p>Email: {{ ($order->client->email ?? '') }}</p>
+            <p>Nom: {{ $order->client?->name ?? '' }}</p>
+            <p>Adresse: {{ $order->addresse_client ?? "" }}</p>
+            <p>Téléphone: {{ ($order->client?->telephone ?? '') }}</p>
+            <p>NIF: {{ ($order->client?->customer_TIN ?? ' --') }}</p>
+            @if(($order->client?->email ?? ''))
+            <p>Email: {{ ($order->client?->email ?? '') }}</p>
             @endif
         </div>
         <div> Droit à </div>
@@ -412,32 +412,32 @@
                 </tr>
             </thead>
             <tbody>
-                @foreach($order->products as $product)
+                @foreach(($order->products ?? []) as $product)
                 <tr>
-                    <td>{{ $product['name'] }}</td>
-                    <td>{{ $product['quantite'] }}</td>
-                    <td>{{ number_format($product['price'], 2) }}</td>
-                    <td>{{ number_format($product['item_price_nvat'], 2) }}</td>
+                    <td>{{ ($product['name'] ?? '') }}</td>
+                    <td>{{ ($product['quantite'] ?? 0) }}</td>
+                    <td>{{ number_format(($product['price'] ?? 0), 2) }}</td>
+                    <td>{{ number_format(($product['item_price_nvat'] ?? 0), 2) }}</td>
                 </tr>
                 @endforeach
             </tbody>
         </table>
 
         <div class="summary">
-        <p class="amount-in-words">Nous disons <strong>{{ getNumberToWord($order->amount) }} {{ $order->invoice_currency }}</strong></p>
+        <p class="amount-in-words">Nous disons <strong>{{ getNumberToWord($order->amount ?? 0) }} {{ $order->invoice_currency ?? "" }}</strong></p>
         <div class="totals">
             <table>
                 <tr>
                     <td><strong>Montant HT</strong></td>
-                    <td>{{ number_format($order->amount_tax, 2) }}</td>
+                    <td>{{ number_format($order->amount_tax ?? 0, 2) }}</td>
                 </tr>
                 <tr>
                     <td><strong>TVA</strong></td>
-                    <td>{{ number_format($order->tax, 2) }}</td>
+                    <td>{{ number_format($order->tax ?? 0, 2) }}</td>
                 </tr>
                 <tr>
                     <td><strong>Montant Total TTC</strong></td>
-                    <td>{{ number_format($order->amount, 2) }}</td>
+                    <td>{{ number_format($order->amount ?? 0, 2) }}</td>
                 </tr>
             </table>
         </div>
@@ -448,14 +448,14 @@
                 @if(!empty($order->invoice_signature))
                     <h4><strong>OBR ID:</strong> {{ $order->invoice_signature }}</h4>
                 @endif
-                @if($order->commentaire)
+                @if(!empty($order->commentaire))
                     <div style="margin: 10px 0; padding: 10px; border: 1px dashed #ccc;">
                         <strong>Commentaire :</strong> {{ $order->commentaire }}
                     </div>
                 @endif
                 <h4 class="text-center payment-info-text">MERCI DE NOUS FAIRE CONFIANCE !!!</h4>
             </div>
-            @if($order->type_facture == "PROFORMAT")
+            @if(($order->type_facture ?? "") == "PROFORMAT")
             <div>
             <i>Cette facture proforma est valable pour une période de 30 jours à compter de la date d’émission.</i>
 
