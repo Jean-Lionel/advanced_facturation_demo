@@ -108,6 +108,9 @@ const TYPE_PAYMENT = [
     2 => 'banque',
     3 => 'à crédit',
     4 => 'autres',
+    // Old orders stored as text before normalizeTypePaiement()
+    'CACHE' => 'En espèce',
+    'DETTE' => 'à crédit',
 ];
 
 const TVA_RANGES =[18,10,4,0];
