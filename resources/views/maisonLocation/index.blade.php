@@ -78,14 +78,7 @@
 					@else
 						<span class="text-muted">-</span>
 					@endif
-					@foreach ($facturesPeriode as $paiement)
-						<div class="small text-nowrap">
-							<a href="{{ url('orders/' . $paiement->order->id) }}">Facture N° {{ $paiement->order->id }}</a>
-							@if ($paiement->order->is_cancelled)
-								<span class="badge badge-danger">Annulée</span>
-							@endif
-						</div>
-					@endforeach
+					@include('paymentLocationMensuel._factures', ['factures' => $facturesPeriode])
 				</td>
 				@endforeach
 				<td class="d-flex justify-content-around">

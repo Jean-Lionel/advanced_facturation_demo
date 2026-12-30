@@ -113,7 +113,7 @@
                 <tbody>
                     @foreach ($maisonLocations as $item)
                     <tr>
-                        <td>{{ $loop->iteration }}</td>
+                        <td>{{ $maisonLocations->firstItem() + $loop->index }}</td>
                         <td>{{ $item->name }}</td>
                         <td>{{ getPrice($item->montant) }}</td>
                         <td>{{ getPrice($item->tax) }}</td>
@@ -126,6 +126,11 @@
                             </ol>
                         </td>
                         @foreach ($periodes as $periode)
+                        @php
+                            $facturesPeriode = $factures->get($item->id . '-' . $periode->id, collect());
+                            $aRecreer = !$this->hasPayments($item->id, $periode->id)
+                                && $facturesPeriode->contains(fn ($p) => $p->order->is_cancelled);
+                        @endphp
                         <td>
                             @if ($this->isPeriodePaid($item->id, $periode->id, $item->montant))
                                 <span class="badge badge-success">Payé</span>
@@ -133,7 +138,7 @@
                                 <a
                                     href="{{ route('payment-location-mensuel.payer', ['maisonLocation' => $item->id, 'periode' => $periode->id, 'return' => 'payment-location-mensuel']) }}"
                                     class="btn btn-primary btn-sm"
-                                >Payer</a>
+                                >{{ $aRecreer ? 'Recréer la facture' : 'Payer' }}</a>
                             @endif
                             @if ($this->hasPayments($item->id, $periode->id))
                                 <button
@@ -143,12 +148,19 @@
                                     title="Annuler un paiement"
                                 >Annuler</button>
                             @endif
+                            @include('paymentLocationMensuel._factures', ['factures' => $facturesPeriode])
                         </td>
                         @endforeach
                     </tr>
                     @endforeach
                 </tbody>
             </table>
+        </div>
+        <div class="d-flex justify-content-between align-items-center flex-wrap mt-3">
+            <small class="text-muted">
+                Maisons {{ $maisonLocations->firstItem() }} à {{ $maisonLocations->lastItem() }} sur {{ $maisonLocations->total() }}
+            </small>
+            {{ $maisonLocations->links() }}
         </div>
         @else
         <p class="text-muted">Aucune maison avec locataire trouvée.</p>

@@ -32,8 +32,13 @@
         </thead>
         <tbody>
             @foreach($payments as $payment)
-                <tr>
-                    <td>{{ $payment->order?->id }}</td>
+                <tr class="{{ $payment->order?->is_cancelled ? 'table-danger' : '' }}">
+                    <td>
+                        {{ $payment->order?->id }}
+                        @if ($payment->order?->is_cancelled)
+                            <span class="badge badge-danger">Annulée</span>
+                        @endif
+                    </td>
                     <td>
                        {{ $payment->order?->client->name ?? "" }}
 
