@@ -79,7 +79,7 @@ class PaymentMensuel extends Component
             return;
         }
 
-        $this->paymentSums = PaymentLocationMensuel::query()
+        $this->paymentSums = PaymentLocationMensuel::actifs()
             ->whereIn('maisonlocation_id', $maisonIds)
             ->whereIn('periode_paiement_id', $periodeIds)
             ->selectRaw('maisonlocation_id, periode_paiement_id, SUM(montant) as total_paid')
@@ -203,7 +203,8 @@ class PaymentMensuel extends Component
             return collect();
         }
 
-        return PaymentLocationMensuel::with(['order', 'user', 'periode', 'maisonlocation'])
+        return PaymentLocationMensuel::actifs()
+            ->with(['order', 'user', 'periode', 'maisonlocation'])
             ->where('maisonlocation_id', $this->cancelMaisonId)
             ->where('periode_paiement_id', $this->cancelPeriodeId)
             ->latest()

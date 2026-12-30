@@ -29,7 +29,7 @@ class PaymentPartielle extends Component
     public function loadPayment(){
        // Paiement partiell
        // Les personnes dont la somme de paiement pour un periode ne depasse pas la somme dont on doit payer une maison 
-       $payment_maison  = PaymentLocationMensuel::
+       $payment_maison  = PaymentLocationMensuel::actifs()->
                         with('periode')->where('periode_paiement_id',$this->periodeID)
                         ->get()->groupBy('maisonlocation_id');
         //total_payment_mensuel 

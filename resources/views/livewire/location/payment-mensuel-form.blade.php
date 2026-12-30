@@ -92,6 +92,45 @@
                 <div class="alert alert-danger m-3 mb-0">{{ session('error') }}</div>
             @endif
 
+            @if ($factures->isNotEmpty())
+                <div class="p-4 border-bottom">
+                    <h6 class="text-uppercase text-muted mb-3" style="letter-spacing: 0.05em; font-size: 0.75rem;">
+                        Factures de {{ getMonthName($periode->month) }} {{ $periode->year }}
+                    </h6>
+                    <div class="table-responsive">
+                        <table class="table table-sm mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Facture</th>
+                                    <th>Date de paiement</th>
+                                    <th>Montant (HTVA)</th>
+                                    <th>Statut</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach ($factures as $paiement)
+                                <tr>
+                                    <td><a href="{{ url('orders/' . $paiement->order->id) }}" target="_blank">N° {{ $paiement->order->id }}</a></td>
+                                    <td>{{ optional($paiement->date_paiement)->format('d/m/Y') }}</td>
+                                    <td>{{ getPrice($paiement->montant) }}</td>
+                                    <td>
+                                        @if ($paiement->order->is_cancelled)
+                                            <span class="badge badge-danger">Annulée</span>
+                                        @else
+                                            <span class="badge badge-success">Valide</span>
+                                        @endif
+                                    </td>
+                                </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+                    @if (!$isAlreadyPaid && $totalPaid <= 0)
+                        <div class="alert alert-info mt-3 mb-0">La facture de ce mois a été annulée. Remplissez le formulaire ci-dessous pour en créer une nouvelle.</div>
+                    @endif
+                </div>
+            @endif
+
             @if ($isAlreadyPaid)
                 <div class="text-center py-5 px-4">
                     <div class="mb-3" style="font-size: 3rem;">✓</div>

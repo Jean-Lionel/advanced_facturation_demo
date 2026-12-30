@@ -35,7 +35,7 @@ class NonPayeLocation extends Component
         //maisons id
 
         // Payment dans un interval
-        $idsMaisons =  PaymentLocationMensuel::get()->map->maisonlocation_id;
+        $idsMaisons =  PaymentLocationMensuel::actifs()->get()->map->maisonlocation_id;
 
         $this->nonpays = MaisonLocation::with('clients')
                                 ->whereHas('clients')
