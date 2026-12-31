@@ -21,6 +21,7 @@ use Gloudemans\Shoppingcart\Facades\Cart;
 use App\Http\Controllers\SendInvoiceToOBR;
 use App\Models\Compte;
 use App\Models\Banque;
+use App\Services\PanierService;
 use DateTime;
 use Str;
 
@@ -59,6 +60,12 @@ class CheckoutController extends Controller
                 Session::flash('error', 'La modification est autorisée seulement pour une facture annulée.');
                 return redirect()->route('panier.index');
             }
+        }
+
+        // On ne facture pas un panier modifié sans que l'utilisateur le revoie.
+        if ($message = PanierService::retirerProduitsIntrouvables()) {
+            Session::flash('error', $message . '. Vérifiez le panier avant de valider.');
+            return redirect()->route('panier.index');
         }
 
         if (Cart::count() <= 0) {

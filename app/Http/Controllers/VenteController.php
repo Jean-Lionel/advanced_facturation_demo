@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Gloudemans\Shoppingcart\Facades\Cart;
 use App\Http\Controllers\SendInvoiceToOBR;
 use App\Models\Order;
+use App\Services\PanierService;
 
 class VenteController extends Controller
 {
@@ -39,11 +40,11 @@ class VenteController extends Controller
 
         $value_products = $this->makeProductBody($products);
 
-        $paniers_content = $this->panierContent();
-
         if($request->ajax()){
             return $value_products ;
         }
+
+        $paniers_content = $this->panierContent();
 
         return view('ventes.index', compact('products', 'paniers_content', 'value_products', 'search'));
     }
@@ -78,7 +79,10 @@ class VenteController extends Controller
 
 
     public  static function panierContent(){
-        $body = '<div class="fixTableHead"> <table class="table table-striped table-sm table-bordered">
+        $message = PanierService::retirerProduitsIntrouvables();
+        $body = $message ? '<div class="alert alert-warning w-100">' . e($message) . '</div>' : '';
+
+        $body .= '<div class="fixTableHead"> <table class="table table-striped table-sm table-bordered">
         <thead>
         <tr><th>Produit</th><th>Prix</th><th>Quantite</th><th>Supprimer</th>
         </tr>

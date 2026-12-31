@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Client;
 use App\Models\Order;
 use App\Models\Product;
+use App\Services\PanierService;
 use Gloudemans\Shoppingcart\Facades\Cart;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Session;
@@ -19,7 +20,10 @@ class CartController extends Controller
     }
     public function index()
     {
-        //
+        if ($message = PanierService::retirerProduitsIntrouvables()) {
+            Session::now('error', $message);
+        }
+
         $paniers = Cart::content();
 
         return view('cart.index', compact('paniers'));
