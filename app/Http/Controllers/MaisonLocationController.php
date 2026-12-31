@@ -33,7 +33,7 @@ class MaisonLocationController extends Controller
 
         $periodes = PeriodePaimentLocation::latest()->take(3)->get();
 
-        $paymentSums = PaymentLocationMensuel::query()
+        $paymentSums = PaymentLocationMensuel::actifs()
             ->whereIn('maisonlocation_id', $maisonLocations->pluck('id'))
             ->whereIn('periode_paiement_id', $periodes->pluck('id'))
             ->selectRaw('maisonlocation_id, periode_paiement_id, SUM(montant) as total_paid')
@@ -41,9 +41,15 @@ class MaisonLocationController extends Controller
             ->get()
             ->keyBy(fn ($payment) => $payment->maisonlocation_id . '-' . $payment->periode_paiement_id);
 
+        $factures = PaymentLocationMensuel::avecFactures()
+            ->whereIn('maisonlocation_id', $maisonLocations->pluck('id'))
+            ->whereIn('periode_paiement_id', $periodes->pluck('id'))
+            ->get()
+            ->groupBy(fn ($payment) => $payment->maisonlocation_id . '-' . $payment->periode_paiement_id);
+
         $maisonLocations = sortMaisonsByUnpaidStatus($maisonLocations, $periodes, $paymentSums);
 
-        return view('maisonLocation.index', compact('maisonLocations', 'search', 'periodes', 'paymentSums'));
+        return view('maisonLocation.index', compact('maisonLocations', 'search', 'periodes', 'paymentSums', 'factures'));
     }
 
     public function create(Request $request)

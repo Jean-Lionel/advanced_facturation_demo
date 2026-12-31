@@ -7,11 +7,19 @@ use App\Models\CanceledInvoince;
 use App\Models\MaisonLocation;
 use App\Models\PaymentLocationMensuel;
 use App\Models\PeriodePaimentLocation;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Livewire\Component;
+use Livewire\WithPagination;
 
 class PaymentMensuel extends Component
 {
+    use WithPagination;
+
+    private const PAR_PAGE = 20;
+
+    protected $paginationTheme = 'bootstrap';
+
     public $houseNumber = '';
     public $paymentSums = [];
 
@@ -30,11 +38,19 @@ class PaymentMensuel extends Component
     {
         $periodesPayment = PeriodePaimentLocation::latest()->take(3)->get();
 
+        $maisonLocations = $this->loadMaisonLocations($periodesPayment);
+
         return view('livewire.location.payment-mensuel', [
             'periodes' => $periodesPayment,
-            'maisonLocations' => $this->loadMaisonLocations($periodesPayment),
+            'maisonLocations' => $maisonLocations,
+            'factures' => $this->loadFactures($maisonLocations->pluck('id'), $periodesPayment->pluck('id')),
             'cancelPayments' => $this->getCancelPayments(),
         ]);
+    }
+
+    public function updatingHouseNumber(): void
+    {
+        $this->resetPage();
     }
 
     private function canCreatePaymentPeriode()
@@ -66,10 +82,25 @@ class PaymentMensuel extends Component
             });
         }
 
-        $maisonLocations = $query->latest()->take(50)->get();
+        $maisonLocations = $query->latest()->get();
         $this->loadPaymentSums($maisonLocations->pluck('id'), $periodes->pluck('id'));
 
-        return sortMaisonsByUnpaidStatus($maisonLocations, $periodes, $this->paymentSums);
+        // Le tri (impayés d'abord) porte sur toutes les maisons, puis on découpe en pages
+        $sorted = sortMaisonsByUnpaidStatus($maisonLocations, $periodes, $this->paymentSums);
+        $lastPage = max(1, (int) ceil($sorted->count() / self::PAR_PAGE));
+        $page = min(max(1, (int) $this->page), $lastPage);
+        $items = $sorted->forPage($page, self::PAR_PAGE)->values();
+
+        // Ne garder que les totaux de la page affichée
+        $pageIds = $items->pluck('id')->all();
+        $this->paymentSums = array_filter(
+            $this->paymentSums,
+            fn ($sum) => in_array($sum['maisonlocation_id'], $pageIds)
+        );
+
+        return new LengthAwarePaginator($items, $sorted->count(), self::PAR_PAGE, $page, [
+            'path' => LengthAwarePaginator::resolveCurrentPath(),
+        ]);
     }
 
     private function loadPaymentSums($maisonIds, $periodeIds): void
@@ -79,7 +110,7 @@ class PaymentMensuel extends Component
             return;
         }
 
-        $this->paymentSums = PaymentLocationMensuel::query()
+        $this->paymentSums = PaymentLocationMensuel::actifs()
             ->whereIn('maisonlocation_id', $maisonIds)
             ->whereIn('periode_paiement_id', $periodeIds)
             ->selectRaw('maisonlocation_id, periode_paiement_id, SUM(montant) as total_paid')
@@ -87,6 +118,15 @@ class PaymentMensuel extends Component
             ->get()
             ->keyBy(fn ($payment) => $payment->maisonlocation_id . '-' . $payment->periode_paiement_id)
             ->toArray();
+    }
+
+    private function loadFactures($maisonIds, $periodeIds)
+    {
+        return PaymentLocationMensuel::avecFactures()
+            ->whereIn('maisonlocation_id', $maisonIds)
+            ->whereIn('periode_paiement_id', $periodeIds)
+            ->get()
+            ->groupBy(fn ($payment) => $payment->maisonlocation_id . '-' . $payment->periode_paiement_id);
     }
 
     public function isPeriodePaid(int $maisonId, int $periodeId, float $montant): bool
@@ -203,7 +243,8 @@ class PaymentMensuel extends Component
             return collect();
         }
 
-        return PaymentLocationMensuel::with(['order', 'user', 'periode', 'maisonlocation'])
+        return PaymentLocationMensuel::actifs()
+            ->with(['order', 'user', 'periode', 'maisonlocation'])
             ->where('maisonlocation_id', $this->cancelMaisonId)
             ->where('periode_paiement_id', $this->cancelPeriodeId)
             ->latest()

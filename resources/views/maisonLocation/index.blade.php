@@ -64,6 +64,8 @@
 					$paymentKey = $value->id . '-' . $periode->id;
 					$totalPaid = optional($paymentSums->get($paymentKey))->total_paid ?? 0;
 					$isPaid = $totalPaid >= $value->montant;
+					$facturesPeriode = $factures->get($paymentKey, collect());
+					$aRecreer = $totalPaid <= 0 && $facturesPeriode->contains(fn ($p) => $p->order->is_cancelled);
 				@endphp
 				<td>
 					@if ($isPaid)
@@ -72,10 +74,11 @@
 						<a
 							href="{{ route('payment-location-mensuel.payer', ['maisonLocation' => $value->id, 'periode' => $periode->id, 'return' => 'maison-location']) }}"
 							class="btn btn-primary btn-sm"
-						>Payer</a>
+						>{{ $aRecreer ? 'Recréer la facture' : 'Payer' }}</a>
 					@else
 						<span class="text-muted">-</span>
 					@endif
+					@include('paymentLocationMensuel._factures', ['factures' => $facturesPeriode])
 				</td>
 				@endforeach
 				<td class="d-flex justify-content-around">

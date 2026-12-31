@@ -33,7 +33,7 @@ class ClientNonPaye extends Component
     public function getNonPayment(){
         $this->isLoading = true;
         // get historique payment payment_location_mensuels
-         $payment_maison_ids  = PaymentLocationMensuel::
+         $payment_maison_ids  = PaymentLocationMensuel::actifs()->
          with('periode')->where('periode_paiement_id',$this->periodeID)
          ->get();
         // affichage de ceux qui on payer le motier 

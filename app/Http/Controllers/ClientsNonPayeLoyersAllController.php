@@ -14,7 +14,7 @@ class ClientsNonPayeLoyersAllController extends Controller
     public function index(Request $request)
     {  
         
-        $idsMaisons = PaymentLocationMensuel::whereDate('created_at', '>=', now()->subMonths(1))
+        $idsMaisons = PaymentLocationMensuel::actifs()->whereDate('created_at', '>=', now()->subMonths(1))
                         ->pluck('maisonlocation_id')
                         ->toArray();
         $nonpayMaisons = MaisonLocation::whereNotIn('id', $idsMaisons)->get();

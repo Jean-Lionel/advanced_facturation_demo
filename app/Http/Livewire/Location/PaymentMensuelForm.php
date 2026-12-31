@@ -44,7 +44,8 @@ class PaymentMensuelForm extends Component
         $this->payementDate = date('Y-m-d');
         $this->montant = $this->maison->montant;
 
-        $this->totalPaid = PaymentLocationMensuel::where('periode_paiement_id', $this->periode->id)
+        $this->totalPaid = PaymentLocationMensuel::actifs()
+            ->where('periode_paiement_id', $this->periode->id)
             ->where('maisonlocation_id', $this->maison->id)
             ->sum('montant');
 
@@ -58,7 +59,12 @@ class PaymentMensuelForm extends Component
 
     public function render()
     {
-        return view('livewire.location.payment-mensuel-form');
+        return view('livewire.location.payment-mensuel-form', [
+            'factures' => PaymentLocationMensuel::avecFactures()
+                ->where('maisonlocation_id', $this->maison->id)
+                ->where('periode_paiement_id', $this->periode->id)
+                ->get(),
+        ]);
     }
 
     public function savePayment()
@@ -73,7 +79,8 @@ class PaymentMensuelForm extends Component
         try {
             DB::beginTransaction();
 
-            $totalAmount = PaymentLocationMensuel::where('periode_paiement_id', $this->periode->id)
+            $totalAmount = PaymentLocationMensuel::actifs()
+                ->where('periode_paiement_id', $this->periode->id)
                 ->where('maisonlocation_id', $this->maison->id)
                 ->sum('montant');
 

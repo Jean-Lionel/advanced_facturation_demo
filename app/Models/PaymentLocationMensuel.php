@@ -66,4 +66,22 @@ class PaymentLocationMensuel extends Model
         return $this->belongsTo( PeriodePaimentLocation::class,'periode_paiement_id');
     }
 
+    /**
+     * Paiements qui comptent réellement : ceux dont la facture n'est pas annulée.
+     */
+    public function scopeActifs($query)
+    {
+        return $query->whereDoesntHave('order', function ($q) {
+            $q->where('is_cancelled', '<>', 0);
+        });
+    }
+
+    /**
+     * Paiements ayant une facture, y compris ceux supprimés lors d'une annulation.
+     */
+    public function scopeAvecFactures($query)
+    {
+        return $query->withTrashed()->whereHas('order')->with('order')->orderBy('id');
+    }
+
 }

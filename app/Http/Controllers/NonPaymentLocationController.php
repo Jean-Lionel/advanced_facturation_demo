@@ -16,7 +16,7 @@ class NonPaymentLocationController extends Controller
     public function index()
     {
         // $payments = Order::all();
-        $idsMaisons =  PaymentLocationMensuel::get()->map->maisonlocation_id;
+        $idsMaisons =  PaymentLocationMensuel::actifs()->get()->map->maisonlocation_id;
 
         $nonpays = MaisonLocation::with('clients')
                                 ->whereHas('clients')
