@@ -69,7 +69,7 @@
                                         <th>
                                             {{ $product->model->quantite }}
                                         </th>
-                                        <th>{{ $product->model->taux_tva }}</th>
+                                        <th class="taux_tva">{{ $product->model->taux_tva }}</th>
                                         <th>
                                             <input type="number" class="price_input" data-product="{{ $product->rowId }}"
                                             value="{{ $product->price }}"
@@ -273,6 +273,9 @@
                                                 <option value="{{ $currency }}" {{ old('invoice_currency', $editingCanceledInvoice['invoice_currency'] ?? null) === $currency ? 'selected' : '' }}>{{ $currency }}</option>
                                             @endforeach
                                            </select>
+                                           <button type="button" id="actualiser_montants" class="ml-2 btn btn-sm btn-primary" title="Recalculer les montants avec les taux de TVA actuels">
+                                               <i class="fas fa-sync-alt"></i> Actualiser
+                                           </button>
                                         </h5>
                                     </li>
                                     <li class="py-2 d-flex justify-content-between border-bottom"><strong class="text-muted">PHTVA </strong>
@@ -307,7 +310,7 @@
             <script>
 
                 const useCredit = @json($useCredit ?? false);
-                const cartTotal = @json($cartTotal ?? 0);
+                let cartTotal = @json($cartTotal ?? 0);
 
                 const searchCommissionnaire = async () => {
                     try {
@@ -504,6 +507,52 @@
                     })
 
                 })
+
+                $('#actualiser_montants').on('click', function(){
+                    const bouton = $(this).prop('disabled', true);
+                    const lignes = {};
+
+                    quantite_select.each(function(){
+                        lignes[this.dataset.id] = {
+                            qty: this.value,
+                            price: $(this).closest('tr').find('.price_input').val()
+                        };
+                    });
+
+                    $.ajax({
+                        url : '{{ route('panier.actualiser') }}',
+                        method : 'post',
+                        dataType : 'json',
+                        data : { lignes, _token : '{{ csrf_token() }}' }
+                    }).done(function(data){
+                        if (data.recharger) {
+                            window.location.reload();
+                            return;
+                        }
+
+                        quantite_select.each(function(){
+                            const ligne = data.lignes[this.dataset.id];
+                            const tr = $(this).closest('tr');
+
+                            tr.find('.taux_tva').text(ligne.taux_tva);
+                            tr.find('.price_input').attr('data-tva', ligne.taux_tva);
+                            $("#price_tvac_" + this.dataset.id).text(ligne.prix_ttc);
+                            $("#" + this.dataset.id).text(ligne.sous_total);
+                        });
+
+                        $("#prix_hors_tva").text(data.prix_hors_tva);
+                        $("#prix_hors_tax").text(data.prix_hors_tax);
+                        $("#total_montant").text(data.total_montant);
+
+                        cartTotal = data.total;
+                        $('#montant_paye').attr('max', cartTotal).trigger('input');
+                    }).fail(function(xhr){
+                        const erreurs = xhr.status === 422 ? Object.values(xhr.responseJSON.errors).flat() : [];
+                        alert(erreurs[0] || "Les montants n'ont pas pu être actualisés. Rechargez la page et réessayez.");
+                    }).always(function(){
+                        bouton.prop('disabled', false);
+                    });
+                });
 
                 function searchClient(client){
                     $("#name").val(client.name)

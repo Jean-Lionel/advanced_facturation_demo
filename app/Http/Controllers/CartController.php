@@ -29,6 +29,40 @@ class CartController extends Controller
         return view('cart.index', compact('paniers'));
     }
 
+    public function actualiser(Request $request)
+    {
+        $data = $request->validate([
+            'lignes' => 'nullable|array',
+            'lignes.*.qty' => 'required|numeric|gt:0',
+            'lignes.*.price' => 'required|numeric|min:0',
+        ], [
+            'lignes.*.qty.*' => 'Chaque quantité doit être un nombre supérieur à 0.',
+            'lignes.*.price.*' => 'Chaque prix doit être un nombre positif.',
+        ]);
+        $lignes = $data['lignes'] ?? [];
+
+        if ($message = PanierService::retirerProduitsIntrouvables()) {
+            Session::flash('error', $message);
+        }
+
+        PanierService::actualiser($lignes);
+        $panier = Cart::content();
+
+        return response()->json([
+            // Le panier a changé ailleurs (autre onglet, produit supprimé) : la page n'est plus à jour.
+            'recharger' => $panier->keys()->sort()->values()->all() !== collect($lignes)->keys()->sort()->values()->all(),
+            'lignes' => $panier->map(fn ($item) => [
+                'taux_tva' => $item->taxRate,
+                'prix_ttc' => round($item->price * (1 + $item->taxRate / 100), 2),
+                'sous_total' => getPrice($item->subtotal()),
+            ]),
+            'prix_hors_tva' => getPrice(Cart::subtotal()),
+            'prix_hors_tax' => getPrice(Cart::tax()),
+            'total_montant' => getPrice(Cart::total()),
+            'total' => (float) Cart::total(0, '.', ''),
+        ]);
+    }
+
     public function vente(){
 
         return view('cart.vente');

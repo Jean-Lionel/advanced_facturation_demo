@@ -101,6 +101,7 @@ Route::group(['middleware' => ['auth']], function () {
     //Cart ROUTE
     Route::post('panier/ajouter', [CartController::class ,'store'])->name('panier.store');
     Route::get('panier/index', [CartController::class ,'index'])->name('panier.index');
+    Route::post('panier/actualiser', [CartController::class ,'actualiser'])->name('panier.actualiser');
     Route::get('panier/vente', [CartController::class ,'vente'])->name('panier.vente');
     Route::get('getClient/{id}', [ClientController::class,'getClient'])->name('getClient');
     Route::delete('panier/{id}', [CartController::class ,'destroy'])->name('cart.destroy');

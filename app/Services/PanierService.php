@@ -26,4 +26,22 @@ class PanierService
 
         return 'Produit(s) supprimé(s), retiré(s) du panier : ' . $introuvables->pluck('name')->implode(', ');
     }
+
+    /**
+     * Enregistre dans le panier les prix et quantités affichés à l'écran, et
+     * reprend le taux de TVA actuel de la fiche de chaque produit.
+     *
+     * @param array $lignes [rowId => ['qty' => ..., 'price' => ...]]
+     */
+    public static function actualiser(array $lignes): void
+    {
+        foreach (Cart::content() as $rowId => $item) {
+            // Le taux d'abord : Cart::update() fige le prix TTC avec le taux en cours.
+            Cart::setTax($rowId, $item->model->taux_tva ?? 0);
+            Cart::update($rowId, [
+                'qty' => (float) ($lignes[$rowId]['qty'] ?? $item->qty),
+                'price' => (float) ($lignes[$rowId]['price'] ?? $item->price),
+            ]);
+        }
+    }
 }
